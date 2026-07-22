@@ -1,0 +1,4 @@
+node_modules/
+.env
+pending/
+.DS_Store
