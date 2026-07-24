@@ -14,15 +14,17 @@ import {
   coverImageLibraryPath,
 } from "./story-registry.mjs";
 
-const DEFAULT_IMPORT_DIR =
-  "/Users/nickpat/Documents/Projects/Lawmee-V3.0/story-import";
-
 export function getLawmeeStoryImportDir() {
-  const dir = process.env.LAWMEE_STORY_IMPORT_DIR?.trim() || DEFAULT_IMPORT_DIR;
+  const dir = process.env.LAWMEE_STORY_IMPORT_DIR?.trim();
+  if (!dir) {
+    throw new Error(
+      "LAWMEE_STORY_IMPORT_DIR is not set. For cloud deploy, use UPLOAD_BACKEND=supabase instead.",
+    );
+  }
   const importer = path.join(dir, "import-story.mjs");
   if (!fs.existsSync(importer)) {
     throw new Error(
-      `Lawmee story-import not found at ${dir}. Set LAWMEE_STORY_IMPORT_DIR in .env`,
+      `Lawmee story-import not found at ${dir}. Set LAWMEE_STORY_IMPORT_DIR or use UPLOAD_BACKEND=supabase.`,
     );
   }
   return dir;

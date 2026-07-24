@@ -51,3 +51,17 @@ export async function lessonExists(slug) {
   if (error) throw new Error(`Supabase lookup failed: ${error.message}`);
   return data; // null if not found
 }
+
+/** Next lesson_number when story-registry.json is unavailable (cloud deploy). */
+export async function nextLessonNumberFromSupabase() {
+  const { data, error } = await supabase
+    .from("stories")
+    .select("lesson_number")
+    .not("lesson_number", "is", null)
+    .order("lesson_number", { ascending: false })
+    .limit(1);
+
+  if (error) throw new Error(`Supabase lesson_number lookup failed: ${error.message}`);
+  const max = data?.[0]?.lesson_number;
+  return typeof max === "number" && !Number.isNaN(max) ? max + 1 : 1;
+}

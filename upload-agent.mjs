@@ -6,20 +6,29 @@ import { buildClaudeEnv, runClaude, ROOT, truthy } from "./claude-runner.mjs";
 import { checkGateway, checkOllama } from "./upload-health.mjs";
 import { lessonExists } from "./supabase.mjs";
 import { uploadViaLawmeeImport } from "./lawmee-import.mjs";
+import { uploadViaSupabase } from "./upload-supabase.mjs";
+import { lawmeeImportAvailable, uploadBackend } from "./cloud-config.mjs";
 
 const PENDING_DIR = path.join(ROOT, "pending");
-const BACKEND = process.env.UPLOAD_BACKEND ?? "auto"; // auto | claude-code | direct
 const AGENT_TIMEOUT_MS = Number(process.env.UPLOAD_AGENT_TIMEOUT_MS ?? 20_000);
 
 export async function uploadViaAgent(lesson) {
-  if (BACKEND === "direct") return uploadDirect(lesson);
+  const backend = uploadBackend();
+
+  if (backend === "supabase") {
+    return uploadDirect(lesson);
+  }
+
+  if (backend === "direct") {
+    return uploadDirect(lesson);
+  }
 
   await fs.mkdir(PENDING_DIR, { recursive: true });
   const slug = lesson.story.slug;
   const jsonPath = path.join(PENDING_DIR, `${slug}.json`);
   await fs.writeFile(jsonPath, JSON.stringify(lesson, null, 2), "utf8");
 
-  if (BACKEND === "claude-code") {
+  if (backend === "claude-code") {
     return tryClaudeUpload(jsonPath, slug, pickClaudeModeFromEnv());
   }
 
@@ -175,12 +184,14 @@ function runUploadCli(jsonPath) {
 
 async function uploadDirect(lesson) {
   const existing = await lessonExists(lesson.story.slug);
-  const result = await uploadViaLawmeeImport(lesson);
+  const result = lawmeeImportAvailable()
+    ? await uploadViaLawmeeImport(lesson)
+    : await uploadViaSupabase(lesson);
   return {
     action: existing ? "updated" : "created",
     slug: result.slug,
     title: result.title,
-    via: "lawmee-import-story.mjs (direct)",
+    via: result.via,
   };
 }
 

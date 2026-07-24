@@ -1,7 +1,19 @@
 // story-registry.mjs — read Lawmee story-registry.json (single source of truth for lesson IDs).
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const DEFAULT_REGISTRY = process.env.STORY_REGISTRY_PATH ?? "";
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const BUNDLED_REGISTRY = path.join(ROOT, "seed", "story-registry.json");
+
+function resolveRegistryPath() {
+  const configured = process.env.STORY_REGISTRY_PATH?.trim();
+  if (configured) return configured;
+  if (fs.existsSync(BUNDLED_REGISTRY)) return BUNDLED_REGISTRY;
+  return "";
+}
+
+const DEFAULT_REGISTRY = resolveRegistryPath();
 
 export function pad2(n) {
   return String(n).padStart(2, "0");

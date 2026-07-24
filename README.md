@@ -120,13 +120,21 @@ bot's username publicly without that lock, anyone could write to your database.
 
 ## Running it long-term
 
-For always-on operation, run it on any small server / Raspberry Pi / fly.io / Railway:
+**Cloud (recommended — no laptop needed):** see **[DEPLOY.md](./DEPLOY.md)** for Railway, Render, Docker, or VPS setup. The bot runs with webhooks + Anthropic API + direct Supabase upload.
+
+**Local always-on** (Raspberry Pi, home server):
 
 ```bash
 npm install -g pm2
 pm2 start bot.mjs --name frank-bot
 pm2 save
 ```
+
+| Mode | Command | Needs laptop? |
+|---|---|---|
+| Cloud | Deploy with `.env.cloud.example` | No |
+| Local polling | `npm start` | Yes (process must run) |
+| Local PM2 | `pm2 start bot.mjs` | No (if on a Pi/VPS) |
 
 ## File map
 
@@ -142,5 +150,10 @@ pm2 save
 | `upload-agent.mjs` | Spawns Claude Code + Ollama/free-CC sub-agents for upload |
 | `lawmee-import.mjs` | Copies JSON to Lawmee `seed/`, normalizes image paths, runs `import-story.mjs` |
 | `upload-cli.mjs` | Deterministic upload script the agent runs |
+| `upload-supabase.mjs` | Direct Supabase upsert (cloud deploy, no Lawmee checkout) |
+| `cloud-config.mjs` | Cloud vs local mode detection |
+| `http-server.mjs` | Webhook + `/health` for cloud hosts |
+| `DEPLOY.md` | Step-by-step cloud deployment guide |
+| `Dockerfile` | Container image for Railway / Render / VPS |
 | `supabase.mjs` | `lessonExists` checks only (import uses Lawmee `story-import/.env`) |
 | `.claude/agents/uploader.md` | Sub-agent definition for upload tasks |

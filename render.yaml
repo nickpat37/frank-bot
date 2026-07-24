@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: frank-bot
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: DEPLOY_MODE
+        value: cloud
+      - key: BOT_MODE
+        value: webhook
+      - key: GENERATION_BACKEND
+        value: api
+      - key: UPLOAD_BACKEND
+        value: supabase
+      - key: PORT
+        value: "8080"
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE
+        sync: false
+      - key: ALLOWED_USER_IDS
+        sync: false
+      - key: PUBLIC_URL
+        sync: false

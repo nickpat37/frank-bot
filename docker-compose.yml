@@ -1,0 +1,15 @@
+services:
+  frank-bot:
+    build: .
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      DEPLOY_MODE: cloud
+      BOT_MODE: webhook
+      GENERATION_BACKEND: api
+      UPLOAD_BACKEND: supabase
+      PORT: "8080"
+      PUBLIC_URL: http://localhost:8080
+    restart: unless-stopped

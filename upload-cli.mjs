@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// upload-cli.mjs — upload via Lawmee import-story.mjs (Storage + DB upsert).
+// upload-cli.mjs — upload a lesson JSON (Lawmee importer or direct Supabase).
 // Usage: node upload-cli.mjs <path-to-lesson.json>
 import fs from "node:fs";
 import path from "node:path";
 import "dotenv/config";
 import { lessonExists } from "./supabase.mjs";
 import { uploadViaLawmeeImport } from "./lawmee-import.mjs";
+import { uploadViaSupabase } from "./upload-supabase.mjs";
+import { lawmeeImportAvailable, uploadBackend } from "./cloud-config.mjs";
 
 const jsonPath = process.argv[2];
 if (!jsonPath) {
@@ -28,17 +30,23 @@ try {
   }
 
   const existing = await lessonExists(slug);
-  const result = await uploadViaLawmeeImport(lesson);
+  const backend = uploadBackend();
+  const useSupabase = backend === "supabase" || !lawmeeImportAvailable();
+
+  const result = useSupabase
+    ? await uploadViaSupabase(lesson)
+    : await uploadViaLawmeeImport(lesson);
+
   console.log(
     JSON.stringify({
       ok: true,
       action: existing ? "updated" : "created",
       slug: result.slug,
       title: result.title,
-      lesson_number: result.lesson_number,
-      lesson_id: result.lesson_id,
-      seedPath: result.seedPath,
-      via: "lawmee-import-story.mjs",
+      lesson_number: result.lesson_number ?? null,
+      lesson_id: result.lesson_id ?? null,
+      seedPath: result.seedPath ?? null,
+      via: result.via,
     }),
   );
 } catch (err) {

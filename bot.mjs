@@ -20,16 +20,19 @@ import { uploadViaAgent } from "./upload-agent.mjs";
 import { uploadHealthReport } from "./upload-health.mjs";
 import { formatNarrativeForTelegram, splitTelegramHtml } from "./narrative-format.mjs";
 import { buildClaudeEnv, runClaude, truthy } from "./claude-runner.mjs";
+import {
+  botMode,
+  generationBackend,
+  startupSummary,
+  uploadBackend,
+  validateStartupEnv,
+} from "./cloud-config.mjs";
+import { createBotServer } from "./http-server.mjs";
 
-const REQUIRED = ["TELEGRAM_BOT_TOKEN", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE"];
-if ((process.env.GENERATION_BACKEND ?? "claude-code") === "api") {
-  REQUIRED.push("ANTHROPIC_API_KEY");
-}
-for (const v of REQUIRED) {
-  if (!process.env[v]) {
-    console.error(`Missing env var: ${v} (see .env.example)`);
-    process.exit(1);
-  }
+const missing = validateStartupEnv({ botMode: botMode() });
+if (missing.length) {
+  console.error(`Missing env vars: ${missing.join(", ")} (see .env.cloud.example)`);
+  process.exit(1);
 }
 
 const bot = new Bot(process.env.TELEGRAM_BOT_TOKEN);
@@ -186,6 +189,14 @@ function generationHealthModel() {
 }
 
 async function checkGenerationHealth() {
+  if (generationBackend() === "api") {
+    const key = process.env.ANTHROPIC_API_KEY?.trim();
+    return {
+      ok: Boolean(key),
+      detail: key ? "ANTHROPIC_API_KEY configured" : "ANTHROPIC_API_KEY missing",
+    };
+  }
+
   const t0 = Date.now();
   try {
     const out = await runClaude("Reply with exactly: OK", {
@@ -566,10 +577,55 @@ bot.catch((err) => console.error("Bot error:", err));
 
 uploadHealthReport().then(({ ollama, gateway, ollamaUrl, gatewayUrl }) => {
   console.log("Upload backends:");
+  console.log(`  Mode: ${uploadBackend()}`);
   console.log(`  Ollama (${ollamaUrl}): ${ollama.ok ? "OK — " + ollama.detail : "DOWN — " + ollama.detail}`);
   console.log(`  Free CC (${gatewayUrl || "not set"}): ${gateway.ok ? "OK — " + gateway.detail : "DOWN — " + gateway.detail}`);
   console.log(`  Direct fallback: ${process.env.UPLOAD_FALLBACK_DIRECT === "0" ? "disabled" : "enabled"}`);
 });
 
-bot.start();
-console.log("FRANK Story Bot running. Ctrl+C to stop.");
+console.log(startupSummary());
+
+const mode = botMode();
+
+async function healthPayload() {
+  const [generation, supabase] = await Promise.all([
+    checkGenerationHealth(),
+    checkSupabaseHealth(),
+  ]);
+  return {
+    mode,
+    generation: generation.ok ? "ok" : "fail",
+    supabase: supabase.ok ? "ok" : "fail",
+  };
+}
+
+let httpServer = null;
+
+async function shutdown(signal) {
+  console.log(`Shutting down (${signal})...`);
+  try {
+    if (httpServer) await httpServer.stop();
+    else await bot.stop();
+  } catch (err) {
+    console.error("Shutdown error:", err.message);
+  }
+  process.exit(0);
+}
+
+for (const sig of ["SIGINT", "SIGTERM"]) {
+  process.on(sig, () => shutdown(sig));
+}
+
+if (mode === "webhook") {
+  httpServer = createBotServer(bot, {
+    port: Number(process.env.PORT ?? 8080),
+    publicUrl: process.env.PUBLIC_URL.trim(),
+    webhookSecret: process.env.WEBHOOK_SECRET?.trim() || undefined,
+    onHealth: healthPayload,
+  });
+  await httpServer.start();
+  console.log(`FRANK Story Bot running in webhook mode on port ${httpServer.port}.`);
+} else {
+  bot.start();
+  console.log("FRANK Story Bot running in polling mode. Ctrl+C to stop.");
+}
